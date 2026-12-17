@@ -1,0 +1,11 @@
+node_modules/
+dist/
+python/.venv/
+__pycache__/
+*.pyc
+/test/fixtures/generated/
+.DS_Store
+demo/main.js
+.claude
+models/nemotron*
+/_site/
