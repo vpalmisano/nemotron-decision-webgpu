@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nemotron 3.5 Decision · WebGPU demo</title>
+  <style>
+    :root {
+      --bg: #fafafa; --fg: #1d1d1f; --muted: #6e6e73; --card: #fff; --border: #e3e3e6;
+      --accent: #76b900; --accent-weak: #e7f3cf; --error: #c62828;
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111113; --fg: #ececf0; --muted: #9a9aa2; --card: #1b1b1f; --border: #2c2c32; --accent-weak: #2a3a12; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); }
+    header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header p { margin: .25rem 0 0; color: var(--muted); }
+    header nav { margin-top: .35rem; display: flex; gap: 1rem; }
+    header nav a { color: var(--accent); text-decoration: none; font-weight: 500; }
+    header nav a:hover { text-decoration: underline; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; padding: 1rem 1.5rem; max-width: 1400px; margin: 0 auto; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+    section h2 { margin: 0 0 .75rem; font-size: 1rem; }
+    .full { grid-column: 1 / -1; }
+    .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
+    input[type=text], select, textarea {
+      font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .4rem .55rem;
+    }
+    input[type=text] { flex: 1; min-width: 220px; }
+    textarea { width: 100%; height: 26rem; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+    button {
+      font: inherit; border: 0; border-radius: 6px; padding: .45rem .9rem; cursor: pointer;
+      background: var(--accent); color: #fff; font-weight: 600;
+    }
+    button.secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); font-weight: 500; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    progress { width: 100%; height: .5rem; accent-color: var(--accent); }
+    .status { color: var(--muted); font-size: 13px; min-height: 1.2em; }
+    .status.error { color: var(--error); }
+    .answer { border-top: 1px solid var(--border); padding: .75rem 0; }
+    .answer:first-child { border-top: 0; padding-top: 0; }
+    .answer h3 { margin: 0 0 .35rem; font-size: .95rem; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+    .tag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .headline { font-weight: 600; color: var(--accent); }
+    .bar { display: grid; grid-template-columns: minmax(6rem, 14rem) 1fr 3.5rem; gap: .5rem; align-items: center; margin: .2rem 0; font-size: 13px; }
+    .bar .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .track { background: var(--accent-weak); border-radius: 4px; height: .7rem; overflow: hidden; }
+    .bar .fill { background: var(--accent); height: 100%; }
+    .bar .value { text-align: right; font-variant-numeric: tabular-nums; }
+    .bar.best .label { font-weight: 600; }
+    .meta { color: var(--muted); font-size: 12px; margin-top: .25rem; }
+    details pre { font: 12px/1.4 ui-monospace, monospace; overflow: auto; background: var(--bg); padding: .75rem; border-radius: 6px; }
+    .empty { color: var(--muted); }
+  </style>
+  <!-- Google Analytics -->
+  <script
+    async
+    src="https://www.googletagmanager.com/gtag/js?id=G-05SF29M4QB"
+  ></script>
+  <script>
+    if (window.location.hostname !== '127.0.0.1') {
+      window.dataLayer = window.dataLayer || []
+      function gtag() {
+        dataLayer.push(arguments)
+      }
+      gtag('js', new Date())
+      gtag('config', 'G-05SF29M4QB')
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <h1>Nemotron 3.5 Decision · WebGPU</h1>
+    <p>An 8B decision model running locally on your GPU: one forward pass per read, nothing leaves the browser.</p>
+    <nav>
+      <a href="https://github.com/vpalmisano/nemotron-decision-webgpu" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://huggingface.co/vpalmisano/nemotron-decision-webgpu" target="_blank" rel="noopener">Hugging Face</a>
+      <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16" target="_blank" rel="noopener">Original model</a>
+    </nav>
+  </header>
+  <main>
+    <section class="full">
+      <h2>Model</h2>
+      <div class="row">
+        <select id="model" aria-label="Model">
+          <option value="./models/nemotron-8b-q3/">Nemotron 8B · int3/int4 mixed (3.5 GiB)</option>
+          <option value="./models/nemotron-8b-q4/" selected>Nemotron 8B · int4 (4.2 GiB)</option>
+          <option value="./models/nemotron-8b-q8/">Nemotron 8B · int8 (7.9 GiB, higher fidelity)</option>
+          <option value="custom">Custom URL…</option>
+        </select>
+        <input id="model-url" type="text" placeholder="https://…/export/" aria-label="Custom model URL" hidden />
+        <label><input id="use-cache" type="checkbox" checked /> Cache Storage</label>
+        <button id="load">Load model</button>
+        <button id="clear-cache" class="secondary" title="Delete cached model files">Clear cache</button>
+      </div>
+      <progress id="progress" value="0" max="1"></progress>
+      <div id="status" class="status">Checking WebGPU…</div>
+    </section>
+
+    <section>
+      <h2>Request</h2>
+      <div class="row">
+        <label for="preset">Preset</label>
+        <select id="preset"></select>
+      </div>
+      <textarea id="request" spellcheck="false" aria-label="Decision request JSON"></textarea>
+      <div class="row">
+        <label for="layout">Layout</label>
+        <select id="layout">
+          <option value="state_sees_own_question">Accuracy: state_sees_own_question</option>
+          <option value="state_sees_no_questions">Throughput: state_sees_no_questions</option>
+          <option value="state_sees_all_questions">state_sees_all_questions</option>
+        </select>
+        <button id="run" disabled>Decide</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Answers</h2>
+      <div id="answers"><p class="empty">Load the model and press Decide.</p></div>
+      <details>
+        <summary>Raw JSON</summary>
+        <pre id="raw"></pre>
+      </details>
+    </section>
+  </main>
+  <script type="module" src="./demo/main.js"></script>
+</body>
+</html>
